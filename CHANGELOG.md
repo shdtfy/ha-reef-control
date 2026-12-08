@@ -1,4 +1,53 @@
 # Changelog
+## 0.13.0 – ATO Reservoir Management
+
+### New Features
+- Added automatic estimation of the remaining ATO reservoir volume.
+- Added configurable reservoir capacity (default 30 L).
+- Added configurable low water warning threshold (default 5 L).
+- Added support for existing daily water consumption sensors in liters and milliliters.
+- Added estimated remaining runtime based on seven complete days of water consumption.
+- Added manual reservoir volume correction.
+- Added a button to confirm a completely refilled reservoir.
+
+### New Home Assistant Entities
+- Estimated ATO volume remaining (L)
+- Estimated ATO reservoir level (%)
+- Estimated ATO days remaining
+- ATO reservoir low binary sensor
+- Manual remaining volume adjustment
+- ATO tank full button
+
+### Dashboard Card v0.1.14
+- Added a dedicated ATO reservoir section.
+- Added a graphical reservoir level indicator.
+- Added remaining volume, percentage and estimated days remaining.
+- Added visual low water warnings.
+- Added refill confirmation and manual correction controls.
+- Added warnings for unavailable consumption sensors.
+
+### Notifications
+- Added an automation blueprint for mobile push notifications.
+- Notifications are triggered when the reservoir volume falls below the configured threshold.
+- Prevents repeated notifications while the reservoir remains low.
+- Automatically re-arms notifications after refilling above the warning threshold.
+
+### Improvements
+- Persistent reservoir tracking across Home Assistant restarts.
+- Automatic handling of daily consumption counter resets.
+- Independent reservoir tracking for each aquarium.
+- Added German and English translations.
+- Updated documentation and README.
+
+### Compatibility
+- No additional reservoir level sensor required.
+- Compatible with existing ESPHome daily water consumption sensors.
+- Existing ATO pump control and safety mechanisms remain unchanged.
+- Reservoir tracking is optional and disabled until configured.
+
+### Important
+The reservoir volume is an estimate based on recorded water consumption.
+It does not provide physical dry-run protection.
 
 ## 0.3.1
 - Tolerate TC420 units that accept Play init but do not return its ACK in time.
