@@ -8,8 +8,8 @@
 
 It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with an optional Lovelace card for a compact aquarium overview.
 
-> Current integration version: **v0.12.2**  
-> Current Reef Control card: **v0.1.12**
+> Current integration version: **v0.13.0**<br>
+> Current Reef Control card: **v0.1.14**
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
 [![HACS](https://img.shields.io/badge/HACS-Custom%20Repository-41BDF5)](https://www.hacs.xyz/)
@@ -131,6 +131,7 @@ Then move between areas such as:
 - Operating modes
 - Temperature control
 - Water level control
+- ATO reservoir
 - UV-C control
 - Equipment control
 - Safety control
@@ -375,6 +376,24 @@ The ATO statistics include information such as:
 - last fill stop
 - last fill duration
 
+### ATO reservoir estimate
+
+This optional feature tracks the water left in a separate top-off reservoir. It works independently of the automatic pump controller. No reservoir float switch is required.
+
+1. Open **Configure → ATO reservoir**. Select the existing **daily top-off volume** sensor in L or mL. Its cumulative reading must reset at local midnight. The meter and Home Assistant should use the same time zone.
+2. Set the tank capacity and low threshold (defaults of **30 L** and **5 L**). Select **Save & close**.
+3. When the reservoir is physically full, press **ATO tank full**. For a partially filled tank, set **Set remaining ATO volume** to the actual total. Repeat after each refill.
+
+The first reading sets a baseline. Each subsequent increase is subtracted once. The estimate and baseline are stored per aquarium and survive a restart and the daily meter reset. The card displays litres, percentage and, after seven complete days with positive total consumption, estimated days remaining.
+
+During an outage the last estimate is retained. If the daily counter restarts unexpectedly, if the flow calibration changes or if a day is missed, check the actual volume and correct the estimate. The estimate cannot provide dry-run protection and never switches equipment.
+
+#### Mobile notification
+
+Import the [ATO reservoir blueprint](blueprints/automation/reef_control/ato_reservoir_low.yaml) separately into Home Assistant. Create an automation from it and select the aquarium's **ATO reservoir low** binary sensor and the phone running the Home Assistant Companion App. The blueprint is in German.
+
+The sensor turns on strictly below the threshold. It turns off at or above the threshold, ready for the next alert. Further consumption while the sensor stays on does not send extra notifications.
+
 ### ATO safety lock
 
 If the configured maximum runtime is exceeded, Reef Control stops the ATO and locks it.
@@ -566,6 +585,7 @@ It displays a compact overview of the aquarium, including:
 - redox
 - conductivity
 - water level
+- estimated ATO reservoir level and refill controls when configured
 - active warnings
 - Reef ICP information
 - KH / Calcium / Magnesium / Nitrate / Phosphate
@@ -610,6 +630,7 @@ A Reef Control aquarium currently creates the following types of entities.
 - Overall status
 - Active alarms
 - ATO statistics
+- Estimated ATO volume, percentage and days remaining (optional)
 - Water level
 
 ## Switches
@@ -620,6 +641,8 @@ A Reef Control aquarium currently creates the following types of entities.
 - Water level control / ATO
 
 ## Numbers
+
+- Set remaining ATO volume (optional)
 
 Manual measurements:
 
@@ -642,10 +665,12 @@ TC420 / SIMU-LUX setpoints:
 - Equipment interlock
 - Leak alarm
 - TC420 bridge
+- ATO reservoir low (optional)
 
 ## Buttons
 
 - Alarm reset
+- ATO tank full (optional)
 
 ---
 
