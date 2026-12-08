@@ -1,0 +1,49 @@
+blueprint:
+  name: Reef Control – ATO-Vorrat auffüllen
+  description: >-
+    Warnt einmal beim Unterschreiten der eingestellten Grenze (standardmäßig 5 L).
+    Nach dem Auffüllen den neuen Tankinhalt in Reef Control bestätigen.
+    Die Schätzung ist kein Trockenlaufschutz.
+  domain: automation
+  homeassistant:
+    min_version: "2025.1.0"
+  input:
+    low_sensor:
+      name: ATO-Vorrat niedrig
+      description: Wähle den gleichnamigen Problemsensor deines Aquariums.
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+            integration: reef_control
+            device_class: problem
+    notify_device:
+      name: Smartphone
+      description: Wähle dein Handy mit der Home-Assistant-App und aktivierten Mitteilungen.
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+
+mode: single
+triggers:
+  - trigger: state
+    entity_id: !input low_sensor
+    from: ["off", "unknown"]
+    to: "on"
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state.attributes.get('reservoir_role') == 'low'
+         and trigger.to_state.attributes.get('remaining_l') is number }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "💧 Reef Control · Osmosewasser nachfüllen"
+    message: >-
+      Im Vorratstank sind noch etwa {{ trigger.to_state.attributes.remaining_l | string | replace('.', ',') }} L.
+      Bitte Osmosewasser nachfüllen und den neuen Füllstand in Reef Control bestätigen.
+      
