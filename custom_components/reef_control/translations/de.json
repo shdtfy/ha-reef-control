@@ -44,7 +44,8 @@
           "safety_control": "Sicherheitssteuerung",
           "uvc_control": "UV-C-Steuerung",
           "finish": "Speichern & schließen",
-          "uvc_maintenance": "UV-C-Brennerwartung"
+          "uvc_maintenance": "UV-C-Brennerwartung",
+          "ato_reservoir": "ATO-Vorratstank"
         }
       },
       "entities": {
@@ -440,13 +441,24 @@
       "uvc_maintenance_unavailable": {
         "title": "Keine UV-C-Geräte",
         "description": "Bitte zuerst unter Geräte & Entitäten ein UV-C-Gerät zuordnen."
+      },
+      "ato_reservoir": {
+        "title": "ATO-Vorratstank",
+        "description": "Wähle den Tageszähler „Nachgefüllte Wassermenge heute“. Er muss um Mitternacht auf null zurückgehen. Leere die Auswahl zum Deaktivieren. Nach dem Speichern einmal den tatsächlichen Inhalt eintragen oder den vollen Tank bestätigen. Die Schätzung steuert keine Pumpe.",
+        "data": {
+          "ato_reservoir_source": "Nachgefüllte Wassermenge heute (L oder ml)",
+          "ato_reservoir_capacity": "Tankvolumen",
+          "ato_reservoir_warning": "Warnung unter"
+        }
       }
     },
     "error": {
       "invalid_limits": "Grenzwerte prüfen: kritisch min. ≤ normal min. < normal max. ≤ kritisch max.",
       "invalid_aquarium_name": "Bitte einen Aquariumname eingeben.",
       "invalid_volume": "Das Netto-Wasservolumen muss mindestens 1 Liter betragen.",
-      "invalid_maintenance_interval": "Das Intervall muss positiv sein und die Vorwarnung muss kleiner als das Intervall sein."
+      "invalid_maintenance_interval": "Das Intervall muss positiv sein und die Vorwarnung muss kleiner als das Intervall sein.",
+      "invalid_reservoir_source": "Wähle einen Tageszähler in Litern oder Millilitern. Fördermenge, Anzahl und Tankinhalt eignen sich dafür nicht.",
+      "invalid_reservoir_warning": "Die Warnschwelle muss größer als null und kleiner als das Tankvolumen sein."
     }
   },
   "entity": {
@@ -465,6 +477,30 @@
       },
       "manual_phosphate": {
         "name": "Phosphat"
+      },
+      "ato_reservoir_level": {
+        "name": "ATO-Restmenge einstellen"
+      }
+    },
+    "sensor": {
+      "ato_reservoir_remaining": {
+        "name": "ATO-Restmenge geschätzt"
+      },
+      "ato_reservoir_percent": {
+        "name": "ATO-Füllstand geschätzt"
+      },
+      "ato_reservoir_days": {
+        "name": "ATO-Reichweite geschätzt"
+      }
+    },
+    "binary_sensor": {
+      "ato_reservoir_low": {
+        "name": "ATO-Vorrat niedrig"
+      }
+    },
+    "button": {
+      "ato_reservoir_full": {
+        "name": "ATO-Tank voll"
       }
     }
   }

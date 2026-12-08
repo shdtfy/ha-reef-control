@@ -44,7 +44,8 @@
           "safety_control": "Safety control",
           "uvc_control": "UV-C control",
           "finish": "Save & close",
-          "uvc_maintenance": "UV-C lamp maintenance"
+          "uvc_maintenance": "UV-C lamp maintenance",
+          "ato_reservoir": "ATO reservoir"
         }
       },
       "entities": {
@@ -440,13 +441,24 @@
       "uvc_maintenance_unavailable": {
         "title": "No UV-C devices",
         "description": "Assign a UV-C device in Equipment & entities first."
+      },
+      "ato_reservoir": {
+        "title": "ATO reservoir",
+        "description": "Choose the daily top-off volume that resets at midnight. Clear the selection to disable tracking. After saving, enter the actual amount or confirm a full tank. This estimate never controls a pump.",
+        "data": {
+          "ato_reservoir_source": "Top-off volume today (L or mL)",
+          "ato_reservoir_capacity": "Tank capacity",
+          "ato_reservoir_warning": "Warn below"
+        }
       }
     },
     "error": {
       "invalid_limits": "Check the limits: critical minimum ≤ normal minimum < normal maximum ≤ critical maximum.",
       "invalid_aquarium_name": "Enter an aquarium name.",
       "invalid_volume": "Net water volume must be at least 1 litre.",
-      "invalid_maintenance_interval": "Interval must be positive and warning must be less than the interval."
+      "invalid_maintenance_interval": "Interval must be positive and warning must be less than the interval.",
+      "invalid_reservoir_source": "Choose a daily volume meter in litres or millilitres. Flow rate, count and remaining volume are not valid sources.",
+      "invalid_reservoir_warning": "The threshold must be above zero and below the tank capacity."
     }
   },
   "entity": {
@@ -465,6 +477,30 @@
       },
       "manual_phosphate": {
         "name": "Phosphate"
+      },
+      "ato_reservoir_level": {
+        "name": "Set remaining ATO volume"
+      }
+    },
+    "sensor": {
+      "ato_reservoir_remaining": {
+        "name": "Estimated ATO volume remaining"
+      },
+      "ato_reservoir_percent": {
+        "name": "Estimated ATO level"
+      },
+      "ato_reservoir_days": {
+        "name": "Estimated ATO days remaining"
+      }
+    },
+    "binary_sensor": {
+      "ato_reservoir_low": {
+        "name": "ATO reservoir low"
+      }
+    },
+    "button": {
+      "ato_reservoir_full": {
+        "name": "ATO tank full"
       }
     }
   }
