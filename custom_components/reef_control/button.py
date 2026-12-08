@@ -6,6 +6,7 @@ from homeassistant.const import STATE_UNKNOWN, STATE_UNAVAILABLE
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 
+from .ato_reservoir import ReservoirEntity
 from .uvc_maintenance import uvc_maintenance_key
 
 from .const import (
@@ -21,11 +22,23 @@ from .const import (
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    tank = hass.data[DOMAIN][entry.entry_id].get("ato_reservoir")
+    if tank:
+        async_add_entities([ReefControlReservoirFull(tank, "full")])
     uvc_entities = get_entity_list(entry.options, CONF_UVC_ENTITIES, CONF_UVC_ENTITY)
     async_add_entities([ReefControlAlarmResetButton(hass, entry)] + [
         ReefControlUvcLampReplaceButton(hass, entry, entity_id)
         for entity_id in uvc_entities
     ])
+
+
+class ReefControlReservoirFull(ReservoirEntity, ButtonEntity):
+    """Confirm a physical refill without operating any equipment."""
+
+    _attr_icon = "mdi:water-plus"
+
+    async def async_press(self):
+        await self.tank.async_set_level(self.tank.capacity)
 
 
 class ReefControlAlarmResetButton(ButtonEntity):

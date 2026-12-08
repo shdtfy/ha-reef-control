@@ -7,6 +7,7 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 
+from .ato_reservoir import meter_unit
 from .const import *
 
 
@@ -149,6 +150,7 @@ class ReefControlOptionsFlow(config_entries.OptionsFlow):
                 "operating_modes",
                 "temperature_control",
                 "ato_control",
+                "ato_reservoir",
                 "uvc_control",
                 "uvc_maintenance",
                 "equipment_control",
@@ -370,6 +372,52 @@ class ReefControlOptionsFlow(config_entries.OptionsFlow):
         key, value = self._number(CONF_TEMPERATURE_MIN_OFF_TIME, DEFAULT_TEMPERATURE_MIN_OFF_TIME, 0, 30, 1, "min")
         fields[key] = value
         return self.async_show_form(step_id="temperature_control", data_schema=vol.Schema(fields))
+
+    async def async_step_ato_reservoir(self, user_input=None) -> FlowResult:
+        """Link a daily volume meter without changing automatic pump control."""
+        errors = {}
+        values = self._options if user_input is None else user_input
+        source = values.get(CONF_RESERVOIR_SOURCE)
+        capacity = values.get(CONF_RESERVOIR_CAPACITY, DEFAULT_RESERVOIR_CAPACITY)
+        warning = values.get(CONF_RESERVOIR_WARNING, DEFAULT_RESERVOIR_WARNING)
+        if user_input is not None:
+            meter = self.hass.states.get(source) if source else None
+            if source and (not 0 < warning < capacity):
+                errors[CONF_RESERVOIR_WARNING] = "invalid_reservoir_warning"
+            elif source and (
+                meter is None or not meter_unit(meter)
+                or meter.attributes.get("ato_reservoir_id")
+            ):
+                errors[CONF_RESERVOIR_SOURCE] = "invalid_reservoir_source"
+            else:
+                changes = {
+                    CONF_RESERVOIR_CAPACITY: capacity,
+                    CONF_RESERVOIR_WARNING: warning,
+                }
+                if source:
+                    changes[CONF_RESERVOIR_SOURCE] = source
+                return await self._apply_and_return(
+                    changes, remove_keys=(CONF_RESERVOIR_SOURCE,)
+                )
+
+        fields = {
+            vol.Optional(
+                CONF_RESERVOIR_SOURCE, description={"suggested_value": source}
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+        }
+        for key, value, minimum in (
+            (CONF_RESERVOIR_CAPACITY, capacity, 0.2),
+            (CONF_RESERVOIR_WARNING, warning, 0.1),
+        ):
+            fields[vol.Required(key, default=value)] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=minimum, max=10000, step=0.1,
+                    unit_of_measurement="L", mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+        return self.async_show_form(
+            step_id="ato_reservoir", data_schema=vol.Schema(fields), errors=errors,
+        )
 
     async def async_step_ato_control(self, user_input=None) -> FlowResult:
         if user_input is not None:

@@ -12,8 +12,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .alarm_control import ReefControlAlarmController
+from .ato_reservoir import AtoReservoir, reservoir_store
 from .const import (
     CONF_PROFILE_TITLE_SYNC_PENDING,
+    CONF_RESERVOIR_SOURCE,
     DOMAIN,
     PLATFORMS,
     TC420_CHANNEL_COUNT,
@@ -24,7 +26,7 @@ from .safety_control import ReefControlSafetyController
 from .uvc_control import ReefControlUvcController
 from .uvc_maintenance import ReefControlUvcMaintenance
 
-CARD_VERSION = "0.1.13"
+CARD_VERSION = "0.1.14"
 CARD_URL = "/reef_control/reef-control-card.js"
 CARD_RESOURCE_URL = f"{CARD_URL}?v={CARD_VERSION}"
 CARD_FILE = Path(__file__).parent / "www" / "reef-control-card.js"
@@ -209,6 +211,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         }
     )
 
+    if entry.options.get(CONF_RESERVOIR_SOURCE):
+        reservoir = AtoReservoir(hass, entry)
+        await reservoir.async_start()
+        entry.async_on_unload(reservoir.async_detach)
+        hass.data[DOMAIN][entry.entry_id]["ato_reservoir"] = reservoir
+
     await uvc_maintenance.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, ENTRY_PLATFORMS)
     await equipment.async_start()
@@ -221,6 +229,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     runtime = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
     for key in (
+        "ato_reservoir",
         "uvc_maintenance",
         "alarm_controller",
         "uvc_controller",
@@ -235,3 +244,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if ok:
         hass.data[DOMAIN].pop(entry.entry_id, None)
     return ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Forget the estimate only when this aquarium is permanently removed."""
+    await reservoir_store(hass, entry.entry_id).async_remove()

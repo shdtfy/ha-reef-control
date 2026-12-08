@@ -8,6 +8,7 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from .ato_reservoir import ReservoirEntity
 from .const import (
     CONF_AQUARIUM_NAME,
     DOMAIN,
@@ -27,7 +28,31 @@ async def async_setup_entry(hass, entry, async_add_entities):
         ReefControlLightChannel(hass, entry, channel)
         for channel in range(1, TC420_CHANNEL_COUNT + 1)
     )
+    tank = hass.data[DOMAIN][entry.entry_id].get("ato_reservoir")
+    if tank:
+        entities.append(ReefControlReservoirLevel(tank, "level"))
     async_add_entities(entities)
+
+
+class ReefControlReservoirLevel(ReservoirEntity, NumberEntity):
+    """Set the actual total after a partial refill or a visual check."""
+
+    _attr_mode = NumberMode.BOX
+    _attr_icon = "mdi:cup-water"
+    _attr_native_min_value = 0.0
+    _attr_native_step = 0.001
+    _attr_native_unit_of_measurement = "L"
+
+    @property
+    def native_max_value(self):
+        return self.tank.capacity
+
+    @property
+    def native_value(self):
+        return self.tank.remaining
+
+    async def async_set_native_value(self, value):
+        await self.tank.async_set_level(value)
 
 
 class ReefControlManualMeasurement(NumberEntity, RestoreEntity):

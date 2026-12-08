@@ -11,10 +11,14 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .ato_reservoir import ReservoirEntity
 from .const import *
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    tank = hass.data[DOMAIN][entry.entry_id].get("ato_reservoir")
+    if tank:
+        async_add_entities([ReefControlReservoirLow(tank, "low")])
     async_add_entities(
         [
             ReefControlSafetyAlert(hass, entry),
@@ -23,6 +27,21 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ReefControlTc420BridgeConnected(hass, entry),
         ]
     )
+
+
+class ReefControlReservoirLow(ReservoirEntity, BinarySensorEntity):
+    """The configured volume threshold is independent of equipment alarms."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_icon = "mdi:water-alert"
+
+    @property
+    def is_on(self):
+        return self.tank.low
+
+    @property
+    def extra_state_attributes(self):
+        return {**super().extra_state_attributes, **self.tank.details}
 
 
 class _Base(BinarySensorEntity):

@@ -11,11 +11,19 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.event import async_track_time_interval
 
+from .ato_reservoir import ReservoirEntity
 from .const import *
 from .uvc_maintenance import uvc_maintenance_key
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    tank = hass.data[DOMAIN][entry.entry_id].get("ato_reservoir")
+    if tank:
+        async_add_entities([
+            ReefControlReservoirSensor(tank, "remaining", "L", "mdi:water"),
+            ReefControlReservoirSensor(tank, "percent", "%", "mdi:cup-water"),
+            ReefControlReservoirSensor(tank, "days", "d", "mdi:calendar-clock"),
+        ])
     async_add_entities(
         [
             ReefControlAquariumSensor(entry),
@@ -225,6 +233,9 @@ class ReefControlAquariumSensor(ReefControlBaseSensor):
             "supply_system": supply_system,
             "reef_method": reef_method,
             "reef_control_version": VERSION,
+            "ato_reservoir_id": (
+                self._entry.entry_id if options.get(CONF_RESERVOIR_SOURCE) else None
+            ),
             "equipment_entities": equipment_entities,
             "system_profile": {
                 "aquarium_name": get_aquarium_name(self._entry),
@@ -1240,6 +1251,26 @@ class ReefControlActiveAlarmsSensor(ReefControlRuntimeSensor):
             "alarms": runtime.get("active_alarms", []),
             "history": runtime.get("alarm_history", []),
         }
+
+
+class ReefControlReservoirSensor(ReservoirEntity, SensorEntity):
+    """Read-only estimates belonging to one aquarium."""
+
+    def __init__(self, tank, key, unit, icon):
+        super().__init__(tank, key)
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = icon
+
+    @property
+    def native_value(self):
+        return getattr(self.tank, self.key)
+
+    @property
+    def extra_state_attributes(self):
+        attrs = super().extra_state_attributes
+        if self.key == "remaining":
+            attrs.update(self.tank.details)
+        return attrs
 
 
 class ReefControlAtoStatisticsSensor(ReefControlRuntimeSensor):

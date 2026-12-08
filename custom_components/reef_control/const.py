@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 DOMAIN = "reef_control"
-VERSION = "0.12.3"
+VERSION = "0.13.0"
 
 DEFAULT_AQUARIUM_NAME = "My Reef"
 
@@ -264,6 +264,13 @@ DEFAULT_TEMPERATURE_TARGET = 25.0
 DEFAULT_TEMPERATURE_HYSTERESIS = 0.3
 DEFAULT_TEMPERATURE_MIN_ON_TIME = 2
 DEFAULT_TEMPERATURE_MIN_OFF_TIME = 2
+
+# Independent, read-only consumer of a daily top-off meter.
+CONF_RESERVOIR_SOURCE = "ato_reservoir_source"
+CONF_RESERVOIR_CAPACITY = "ato_reservoir_capacity"
+CONF_RESERVOIR_WARNING = "ato_reservoir_warning"
+DEFAULT_RESERVOIR_CAPACITY = 30.0
+DEFAULT_RESERVOIR_WARNING = 5.0
 
 CONF_ATO_CONTROL_ENABLED = "ato_control_enabled"
 CONF_ATO_LOW_STATE = "ato_low_state"
