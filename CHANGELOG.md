@@ -1,4 +1,31 @@
 # Changelog
+
+## 0.13.2 – ATO Improvements & Dashboard Fixes
+
+### New Features
+- Added estimated ATO reservoir runtime after the first complete consumption day.
+- Added a rolling average based on up to seven days of water consumption.
+- Added average daily water consumption in liters per day.
+- Added remaining runtime in hours when less than 24 hours remain.
+- Added a provisional indicator while fewer than seven days of consumption data are available.
+
+### Improvements
+- Improved ATO reservoir information and readability.
+- Limited remaining reservoir volume to two decimal places.
+- Improved handling of missing consumption history.
+- Preserved existing reservoir levels and consumption history.
+- Updated Reef Control Card to version 0.1.16.
+
+### Bug Fixes
+- Fixed incorrect selection of ICP salinity values instead of the configured Reef Control salinity sensor.
+- Fixed `[object Object]` being displayed in the salinity status.
+- Fixed duplicate "OK" messages in the water level display.
+- Fixed estimated reservoir runtime remaining unknown during the initial seven-day learning period.
+
+### Compatibility
+- Existing configurations remain compatible.
+- No changes to ATO pump control or safety mechanisms.
+- No additional hardware required.
 ## 0.13.0 – ATO Reservoir Management
 
 ### New Features
