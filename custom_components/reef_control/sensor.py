@@ -233,6 +233,9 @@ class ReefControlAquariumSensor(ReefControlBaseSensor):
             "supply_system": supply_system,
             "reef_method": reef_method,
             "reef_control_version": VERSION,
+            "live_salinity_entity": er.async_get(self.hass).async_get_entity_id(
+                "sensor", DOMAIN, f"{self._entry.entry_id}_salinity_status"
+            ),
             "ato_reservoir_id": (
                 self._entry.entry_id if options.get(CONF_RESERVOIR_SOURCE) else None
             ),

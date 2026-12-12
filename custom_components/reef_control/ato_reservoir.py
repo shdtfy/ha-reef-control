@@ -201,9 +201,9 @@ class AtoReservoir:
         if self._stock is None or self._check or not self.online:
             return None
         total = sum(self._history)
-        if len(self._history) < 7 or not total:
+        if not self._history or total <= 0:
             return None
-        return round(self._stock * 7 / total, 1)
+        return round(self._stock * len(self._history) / total, 4)
 
     @property
     def details(self):
@@ -216,6 +216,11 @@ class AtoReservoir:
             "remaining_l": self.remaining,
             "remaining_percent": self.percent,
             "remaining_days": self.days,
+            "history_days": len(self._history),
+            "average_l_day": (
+                sum(self._history) / len(self._history) / 1000
+                if self._history else None
+            ),
             "low": self.low,
         }
 
