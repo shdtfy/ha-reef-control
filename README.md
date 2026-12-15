@@ -6,10 +6,10 @@
 
 **Reef Control** is a custom Home Assistant integration for monitoring, coordinating and protecting a reef aquarium.
 
-It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with an optional Lovelace card for a compact aquarium overview.
+It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with separate Lovelace cards for the aquarium overview and manual measurement history.
 
-> Current integration version: **v0.13.0**<br>
-> Current Reef Control card: **v0.1.14**
+> Current integration version: **v0.14.0**<br>
+> Current Reef Control card: **v0.1.16**
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
 [![HACS](https://img.shields.io/badge/HACS-Custom%20Repository-41BDF5)](https://www.hacs.xyz/)
@@ -205,13 +205,45 @@ Reef Control provides editable number entities for manual measurements:
 | Nitrate | mg/L |
 | Phosphate | mg/L |
 
-Every manual measurement stores the time of the last change and classifies its age as:
+The latest manual reading includes a timestamp and an age classification (fresh, aging or stale).
 
-- fresh
-- aging
-- stale
+## Measurement journal card
 
-This allows manually tested water values to remain useful without pretending that an old measurement is current.
+Add a **Manual** card to your Home Assistant dashboard after restarting Home Assistant.
+
+```yaml
+type: custom:reef-measurements-card
+```
+
+With one aquarium the card selects it automatically. With several aquariums, choose one in the card or set `entity` to an existing manual Reef Control number from that aquarium. Replace the example entity ID with your own.
+
+```yaml
+type: custom:reef-measurements-card
+title: My reef
+entity: number.example_kh
+```
+
+The journal uses the five manual parameters above. Reef ICP results stay separate. The original overview card keeps its existing source preferences.
+
+### Record a test
+
+1. Tap a parameter, then **＋ Messung**.
+2. Enter the reading, date and time. The form uses the time zone of the device running the dashboard. Add a test method and a note if useful.
+3. Tap **Speichern**. Each save records a separate test, even when the value is unchanged. For example, two consecutive KH tests of 7.5 dKH appear as two entries.
+
+Backdated entries are sorted by measurement time. The newest measurement supplies the manual number entity. Editing or deleting a record recalculates that value. If you delete the last record for a parameter, its manual value becomes unknown. You can also keep using the existing number entities for current readings.
+
+### Explore the history
+
+- Choose 7, 30, 90 or 365 days. Tap the chart to see the nearest measurement. Minimum, mean and maximum use the selected period. The list below includes all recorded tests for the parameter.
+- Open **Zielbereich** to set four thresholds in ascending order. Values in the target range appear green. Values outside the target range appear yellow until they cross an outer threshold and turn red. These settings affect the journal display only.
+- Use **Bearbeiten** or **Löschen** on an entry. **Alle Messungen als CSV** exports all readings for the selected parameter with UTC timestamps.
+
+### Bring existing measurements into the journal
+
+On first setup, Reef Control uses the last restored manual value and its measurement timestamp when available. To recover older readings, open each parameter and select **Frühere HA-Messungen übernehmen** before editing existing entries. This optional import reads retained manual records for the same entity from before journal setup. It skips timestamps already present and allows one successful import per parameter. Purged, excluded or missing Recorder data cannot be recovered.
+
+Reef Control stores the journal locally per aquarium in Home Assistant's `.storage`. Recorder retention does not limit new entries. Back up Home Assistant before upgrading. Removing the aquarium integration entry permanently deletes its journal. Export your readings first.
 
 ---
 
@@ -384,7 +416,7 @@ This optional feature tracks the water left in a separate top-off reservoir. It 
 2. Set the tank capacity and low threshold (defaults of **30 L** and **5 L**). Select **Save & close**.
 3. When the reservoir is physically full, press **ATO tank full**. For a partially filled tank, set **Set remaining ATO volume** to the actual total. Repeat after each refill.
 
-The first reading sets a baseline. Each subsequent increase is subtracted once. The estimate and baseline are stored per aquarium and survive a restart and the daily meter reset. The card displays litres, percentage and, after seven complete days with positive total consumption, estimated days remaining.
+The first reading sets a baseline. Each subsequent increase is subtracted once. The estimate and baseline are stored per aquarium and survive a restart and the daily meter reset. The card shows litres and percentage. With positive consumption, it estimates remaining runtime after the first complete day using up to seven full days. Estimates are provisional until day seven. Below one day the card shows hours.
 
 During an outage the last estimate is retained. If the daily counter restarts unexpectedly, if the flow calibration changes or if a day is missed, check the actual volume and correct the estimate. The estimate cannot provide dry-run protection and never switches equipment.
 

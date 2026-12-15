@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.14.0 – Manual Measurement Journal
+
+Track KH, calcium, magnesium, nitrate and phosphate in a separate dashboard card. The journal uses your existing Reef Control manual entities and keeps Reef ICP results separate.
+
+- Save repeated values as separate tests, including their date, time, method and notes.
+- Add past measurements without replacing a newer reading. Edit or delete individual records.
+- Explore 7, 30, 90 or 365 days of data with trends, configurable target ranges and summary statistics.
+- Export all readings for a parameter as CSV. New journal entries are stored locally per aquarium, independently of Recorder retention.
+
+### Upgrade
+
+Back up Home Assistant, update Reef Control and restart Home Assistant. Your existing overview card stays in place. Add a new manual dashboard card with this configuration.
+
+```yaml
+type: custom:reef-measurements-card
+```
+
+The last restored manual reading is used when available. For older readings, open each parameter and select **Frühere HA-Messungen übernehmen**. Only records still available in Home Assistant Recorder can be imported.
+
 ## 0.13.2 – ATO Improvements & Dashboard Fixes
 
 ### New Features
