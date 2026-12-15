@@ -85,27 +85,35 @@ class ReefControlManualMeasurement(NumberEntity, RestoreEntity):
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
-        old_state = await self.async_get_last_state()
-        if old_state is None:
-            return
-        try:
-            self._attr_native_value = float(old_state.state)
-        except (TypeError, ValueError):
-            self._attr_native_value = None
-        last_measurement = old_state.attributes.get("last_measurement")
-        if last_measurement:
-            try:
-                self._last_measurement = datetime.fromisoformat(str(last_measurement))
-            except (TypeError, ValueError):
-                self._last_measurement = None
+        self.journal = self.hass.data[DOMAIN][self._entry.entry_id]["journal"]
+        await self.journal.attach(self, await self.async_get_last_state())
+
+    async def async_will_remove_from_hass(self):
+        self.journal.entities.pop(self._key, None)
+        await super().async_will_remove_from_hass()
+
+    def sync_journal(self, book):
+        rows = book["rows"]
+        self._attr_native_value = rows[-1]["value"] if rows else None
+        self._last_measurement = datetime.fromisoformat(rows[-1]["at"]) if rows else None
+        self._journal_attrs = {
+            "journal_key": self._key, "journal_aquarium": self._entry.entry_id,
+            "journal_name": get_aquarium_name(self._entry),
+            "journal_label": self._definition["name"], "journal_revision": book["revision"],
+            "journal_count": len(rows), "journal_limits": book["limits"],
+            "journal_previous": rows[-2]["value"] if len(rows) > 1 else None,
+        }
 
     async def async_set_native_value(self, value: float) -> None:
-        self._attr_native_value = float(value)
-        self._last_measurement = datetime.now().astimezone()
-        self.async_write_ha_state()
+        await self.journal.change(self._key, {
+            "op": "add", "value": value, "at": datetime.now().astimezone().isoformat()
+        }, internal=True)
 
     @property
     def extra_state_attributes(self):
+        return {**getattr(self, "_journal_attrs", {}), **self._measurement_attributes()}
+
+    def _measurement_attributes(self):
         if self._last_measurement is None:
             return {
                 "last_measurement": None,
@@ -113,8 +121,9 @@ class ReefControlManualMeasurement(NumberEntity, RestoreEntity):
                 "measurement_freshness": "missing",
                 "manual_measurement": True,
             }
-        now = datetime.now().astimezone()
-        measured = self._last_measurement
+        from homeassistant.util import dt as dt_util
+        now = dt_util.now()
+        measured = dt_util.as_local(self._last_measurement)
         if measured.tzinfo is None:
             measured = measured.astimezone()
         age_days = max(0, (now.date() - measured.date()).days)

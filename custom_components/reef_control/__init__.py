@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .measurements import Journal, MeasurementsView, journal_store
 from .alarm_control import ReefControlAlarmController
 from .ato_reservoir import AtoReservoir, reservoir_store
 from .const import (
@@ -107,7 +108,7 @@ class ReefControlTc420BridgeView(HomeAssistantView):
         return self.json({"ok": True, "entry_id": entry_id})
 
 
-async def _register_card(hass):
+async def _register_card(hass, url=CARD_URL, resource=CARD_RESOURCE_URL):
     lovelace = hass.data.get(LOVELACE_DATA)
     if lovelace is None or lovelace.resource_mode != MODE_STORAGE:
         return
@@ -119,18 +120,18 @@ async def _register_card(hass):
         (
             item
             for item in resources.async_items() or []
-            if str(item.get("url", "")).split("?", 1)[0] == CARD_URL
+            if str(item.get("url", "")).split("?", 1)[0] == url
         ),
         None,
     )
     if existing is None:
         await resources.async_create_item(
-            {"res_type": "module", "url": CARD_RESOURCE_URL}
+            {"res_type": "module", "url": resource}
         )
-    elif existing.get("url") != CARD_RESOURCE_URL or existing.get("type") != "module":
+    elif existing.get("url") != resource or existing.get("type") != "module":
         await resources.async_update_item(
             existing["id"],
-            {"res_type": "module", "url": CARD_RESOURCE_URL},
+            {"res_type": "module", "url": resource},
         )
 
 
@@ -153,8 +154,13 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    measurements_url = "/reef_control/reef-measurements-card.js"
+    resource = f"{measurements_url}?v=0.14.0"
     await hass.http.async_register_static_paths(
         [
+            StaticPathConfig(url_path=measurements_url,
+                             path=str(CARD_FILE.with_name("reef-measurements-card.js")),
+                             cache_headers=False),
             StaticPathConfig(
                 url_path=CARD_URL,
                 path=str(CARD_FILE),
@@ -164,6 +170,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     )
     add_extra_js_url(hass, CARD_RESOURCE_URL)
     await _register_card(hass)
+    hass.http.register_view(MeasurementsView())
+    add_extra_js_url(hass, resource)
+    await _register_card(hass, measurements_url, resource)
     hass.http.register_view(ReefControlTc420BridgeView())
     return True
 
@@ -217,6 +226,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.async_on_unload(reservoir.async_detach)
         hass.data[DOMAIN][entry.entry_id]["ato_reservoir"] = reservoir
 
+    journal = Journal(hass, entry.entry_id)
+    await journal.load()
+    hass.data[DOMAIN][entry.entry_id]["journal"] = journal
     await uvc_maintenance.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, ENTRY_PLATFORMS)
     await equipment.async_start()
@@ -249,3 +261,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget the estimate only when this aquarium is permanently removed."""
     await reservoir_store(hass, entry.entry_id).async_remove()
+    await journal_store(hass, entry.entry_id).async_remove()

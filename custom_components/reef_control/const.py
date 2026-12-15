@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 DOMAIN = "reef_control"
-VERSION = "0.13.2"
+VERSION = "0.14.0"
 
 DEFAULT_AQUARIUM_NAME = "My Reef"
 
