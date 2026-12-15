@@ -20,6 +20,7 @@ from .const import (
     DOMAIN,
     PLATFORMS,
     TC420_CHANNEL_COUNT,
+    VERSION,
     get_aquarium_name,
 )
 from .equipment_control import ReefControlEquipmentController
@@ -154,10 +155,16 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    icons_url = "/reef_control/reef-icons.js"
     measurements_url = "/reef_control/reef-measurements-card.js"
     resource = f"{measurements_url}?v=0.14.0"
     await hass.http.async_register_static_paths(
         [
+            StaticPathConfig(
+                url_path=icons_url,
+                path=str(CARD_FILE.with_name("reef-icons.js")),
+                cache_headers=False,
+            ),
             StaticPathConfig(url_path=measurements_url,
                              path=str(CARD_FILE.with_name("reef-measurements-card.js")),
                              cache_headers=False),
@@ -168,6 +175,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             )
         ]
     )
+    add_extra_js_url(hass, f"{icons_url}?v={VERSION}")
     add_extra_js_url(hass, CARD_RESOURCE_URL)
     await _register_card(hass)
     hass.http.register_view(MeasurementsView())
