@@ -6,9 +6,9 @@
 
 **Reef Control** is a custom Home Assistant integration for monitoring, coordinating and protecting a reef aquarium.
 
-It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with separate Lovelace cards for the aquarium overview and manual measurement history.
+It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with separate Lovelace cards for the aquarium overview and manual measurements and dosing history.
 
-> Current integration version: **v0.14.0**<br>
+> Current integration version: **v0.16.0**<br>
 > Current Reef Control card: **v0.1.16**
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
@@ -207,6 +207,27 @@ Reef Control provides editable number entities for manual measurements:
 
 The latest manual reading includes a timestamp and an age classification (fresh, aging or stale).
 
+## Dashboard icons
+
+Give your aquarium overview, ICP reports and manual measurements distinct icons so you can tell them apart in the navigation bar.
+
+| Dashboard or view | Icon | Design |
+| --- | --- | --- |
+| Reef Control | `reef:control` | Monitor with a fish |
+| Reef ICP | `reef:icp` | Laboratory flask |
+| Manual measurements | `reef:measurements` | Clipboard with a trend line |
+
+Reef Control registers all three icons automatically. You choose where to use them. Existing dashboards, cards and measurement history stay unchanged.
+
+After installing Reef Control, restart Home Assistant and reload the frontend. Edit a dashboard or view, search for `reef:` in the icon picker and save your selection. No additional icon pack or manual resource registration is required.
+
+For a YAML view, set the icon alongside the existing title.
+
+```yaml
+title: Manual measurements
+icon: reef:measurements
+```
+
 ## Measurement journal card
 
 Add a **Manual** card to your Home Assistant dashboard after restarting Home Assistant.
@@ -224,6 +245,23 @@ entity: number.example_kh
 ```
 
 The journal uses the five manual parameters above. Reef ICP results stay separate. The original overview card keeps its existing source preferences.
+
+### Log a dose
+
+1. Open **Dosierungen → ＋ Präparat**. Enter the product name and the usual amount in mL. Mark **Täglich** for products you want to check every day.
+2. Optionally select a parameter under **Im Messverlauf anzeigen**. For example, link Elementals P to **Phosphat**. New entries appear as gold diamonds on the phosphate chart. Expand **Dosierungen** below the chart to see times and amounts.
+3. After adding the product to the aquarium, tap **ml erfassen** to record the preset amount. Use **Nachtragen** for a different amount or time. The editor uses device time. Home Assistant's local date determines which entries count toward today's total.
+4. Check **Verlauf** to correct or delete an entry. Removing a product keeps its previous entries. Changes to a product apply to future entries.
+
+A missing entry does not prove that a dose was missed. Check what you actually added before dosing again. The journal never operates pumps.
+
+### Optional daily reminder
+
+Import the [dosing reminder blueprint](blueprints/automation/reef_control/dosing_reminder.yaml) separately and create an automation. Choose a manual Reef Control number such as KH from the correct aquarium, the reminder time and a phone with Companion App notifications enabled.
+
+At the selected time (10:00 by default), the automation checks all products marked **Täglich** for that aquarium. It sends one message listing products without an entry today. A single entry counts even if the amount differs from the preset. The reminder does not check whether a daily target volume was reached.
+
+Doses and measurements share the aquarium's local journal. Removing the integration entry deletes both histories. The measurement CSV contains water readings only.
 
 ### Record a test
 

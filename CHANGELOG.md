@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.16.0 – Dosing Journal
+
+Open **Dosierungen** on the existing measurement journal card to see what you recorded today for each aquarium. Each product shows the total volume and individual times.
+
+- Save a usual amount in mL and log it with one tap. You can also backdate, edit or delete entries.
+- Review previous entries before confirming a second dose of the same product on the same day.
+- Browse 7, 30, 90 or 365 days of history. Link a product to a water parameter to see dose markers on its chart.
+- Get an optional daily phone reminder when a product marked **Täglich** has no entry.
+
+A missing entry does not prove that a dose was missed. Check what you actually added before dosing again. The journal only records doses and never operates pumps.
+
+### Upgrade
+
+Back up Home Assistant, update Reef Control in HACS, restart Home Assistant and reload the dashboard. Your existing measurement card and readings stay in place.
+
+For reminders, import the [dosing reminder blueprint](https://github.com/shdtfy/ha-reef-control/blob/v0.16.0/blueprints/automation/reef_control/dosing_reminder.yaml) separately and create an automation. Select a manual Reef Control measurement from the aquarium, your reminder time and your phone.
+
+## 0.15.0 – Custom Reef Icons
+
+Give your aquarium overview, ICP reports and manual measurements distinct icons so you can tell them apart in the navigation bar.
+
+| Dashboard or view | Icon | Design |
+| --- | --- | --- |
+| Reef Control | `reef:control` | Monitor with a fish |
+| Reef ICP | `reef:icp` | Laboratory flask |
+| Manual measurements | `reef:measurements` | Clipboard with a trend line |
+
+Reef Control registers all three icons automatically. You choose where to use them. Existing dashboards, cards and measurement history stay unchanged.
+
+### Upgrade
+
+1. Update Reef Control to **v0.15.0** in HACS and restart Home Assistant.
+2. Reload the browser or fully close and reopen the Companion App.
+3. Edit the dashboard or view, search for `reef:` in the icon picker, select an icon and save.
+
 ## 0.14.0 – Manual Measurement Journal
 
 Track KH, calcium, magnesium, nitrate and phosphate in a separate dashboard card. The journal uses your existing Reef Control manual entities and keeps Reef ICP results separate.
