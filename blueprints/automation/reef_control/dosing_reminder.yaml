@@ -1,0 +1,43 @@
+blueprint:
+  name: Reef Control – Dosierprotokoll prüfen
+  description: Erinnert einmal täglich an fehlende Einträge für täglich markierte Präparate.
+  domain: automation
+  input:
+    journal:
+      name: Manueller Messwert
+      description: Wähle zum Beispiel den manuellen KH-Wert aus Reef Control für das gewünschte Aquarium.
+      selector:
+        entity:
+          filter:
+            integration: reef_control
+            domain: number
+    reminder:
+      name: Uhrzeit
+      default: "10:00:00"
+      selector:
+        time: {}
+    phone:
+      name: Smartphone
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+mode: single
+variables:
+  journal: !input journal
+triggers:
+  - trigger: time
+    at: !input reminder
+conditions:
+  - condition: template
+    value_template: >-
+      {{ state_attr(journal, 'dose_day') == now().date().isoformat()
+         and (state_attr(journal, 'dose_missing') or []) | length > 0 }}
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: "Reef Control · {{ state_attr(journal, 'journal_name') }}"
+    message: >-
+      Heute ohne Eintrag im Messbuch – {{ state_attr(journal, 'dose_missing') | join(', ') }}.
+      Bitte vor einer weiteren Dosierung prüfen, was du bereits gegeben hast.
