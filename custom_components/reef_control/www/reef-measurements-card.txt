@@ -1,0 +1,272 @@
+// Reef Control · manual water measurements
+(() => {
+const tag = 'reef-measurements-card';
+if (customElements.get(tag)) return;
+const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt = n => Number(n).toLocaleString('de-DE',{maximumFractionDigits:4});
+const date = t => new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+const delta = n => (n>0?'+':'')+fmt(n);
+const colors = ['#68daca','#a9b5ff','#e1acfb','#75c8ff','#ffc07e'];
+const tone = (n,l) => !l?'':n<l[0]||n>l[3]?'red':n<l[1]||n>l[2]?'amber':'green';
+const localTime = d => new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+const css = `
+:host{display:block;color:#f6f7ff;--a:#68daca}
+*{box-sizing:border-box}ha-card{display:block;color:inherit;padding:18px;border:1px solid #ffffff18;border-radius:24px;background:radial-gradient(ellipse at 0 0,#14657555,transparent 58%),linear-gradient(145deg,#101c31ef,#241831eb);font:14px/1.45 var(--primary-font-family,sans-serif);overflow:hidden}
+header,.row,.between,nav,.stats,.grid{display:flex;align-items:center;gap:8px}.between,header{justify-content:space-between}
+h2,h3,p{margin:0}h2{font-size:23px;letter-spacing:-.6px}h3{font-size:16px;margin:17px 0 8px}small,.muted,label{color:#c1c9da;font-size:12px}
+.kicker{text-transform:uppercase;letter-spacing:2px;font-size:10px;font-weight:800;color:var(--a);margin-bottom:4px}
+button,input,textarea,select{font:inherit;color:inherit;background:#ffffff0b;border:1px solid #ffffff20;border-radius:13px;padding:10px;min-height:42px;max-width:100%;min-width:0}
+button{cursor:pointer;touch-action:manipulation;font-weight:600}button:hover{background:#ffffff18}button:disabled{opacity:.55}button:focus-visible,input:focus-visible{outline:2px solid var(--a)}
+.primary,.active{background:var(--a);color:#112332;border-color:transparent}.primary:hover,.active:hover{background:#a2efe4}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.tile{padding:13px;text-align:left;border-radius:18px;min-height:115px}.tile:last-child:nth-child(odd){grid-column:span 2}
+.tile small{display:block;font-weight:400}.value{font-size:26px;letter-spacing:-.6px;color:var(--a);font-weight:750;margin:5px 0;overflow-wrap:anywhere}
+.value small{display:inline;font-size:12px;letter-spacing:0}.green{color:#80e5ad}.amber{color:#ffca76}.red,.error{color:#ff929d}
+nav{margin:16px 0 10px;gap:4px}nav button{flex:1;padding:7px 2px;font-size:12px}
+.plot{background:#060e214d;border-radius:16px;padding:8px;margin:8px 0}svg{width:100%;display:block;touch-action:pan-y}.stats{justify-content:space-around;text-align:center}.stats b{display:block;font-size:16px}
+.row{flex-wrap:wrap}.entry{border-top:1px solid #ffffff17;padding:12px 0;overflow-wrap:anywhere}.entry button{padding:7px;font-size:12px}label{display:block;margin-top:12px}
+input,textarea,select{display:block;width:100%;font-size:16px;color:white;margin-top:4px;background:#111b30;color-scheme:dark}
+form .row,.actions{margin-top:16px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button,form button{flex:1}
+.error{margin-top:8px;overflow-wrap:anywhere}.hint{padding:14px 0;color:#c1c9da}.foot{width:100%;margin-top:10px;font-size:12px}
+@container (max-width:315px){.grid{grid-template-columns:1fr}}
+`;
+class Measurements extends HTMLElement {
+ constructor(){
+  super();this.attachShadow({mode:'open'});this.range=30;this.dLimit=16;this.days=30;this.seq=0;
+  this.shadowRoot.addEventListener('click',e=>{
+   const b=e.target.closest('button[data-act]');
+   if(b&&!this.busy)this.action(b.dataset.act,b.dataset.arg);
+  });
+  this.shadowRoot.addEventListener('submit',e=>{e.preventDefault();if(!this.busy)this.submit(e.target)});
+ }
+ static getStubConfig(){return {}}
+ getCardSize(){return 6}
+ setConfig(config){this.dosing=false;this.form=null;this.config=config;this.selected=null;this.sig=null;this.seq++;this.update()}
+ set hass(h){this.h=h;this.update()}
+ update(){
+  if(!this.h||!this.config)return;
+  const all=Object.values(this.h.states).filter(s=>s.entity_id.startsWith('number.')&&s.attributes.journal_key);
+  const ids=[...new Set(all.map(s=>s.attributes.journal_aquarium))];
+  const anchor=this.config.entity;
+  const id=anchor?this.h.states[anchor]?.attributes.journal_aquarium:ids.length===1?ids[0]:this.tank;
+  const items=all.filter(s=>id&&s.attributes.journal_aquarium===id);
+  if(this.form||this.busy)return;
+  this.items=items;
+  const order=['kh','calcium','magnesium','nitrate','phosphate'];
+  this.items.sort((a,b)=>order.indexOf(a.attributes.journal_key)-order.indexOf(b.attributes.journal_key));
+  const sig=JSON.stringify(all.map(s=>[s.entity_id,s.state,s.attributes.journal_revision,s.attributes.dose_revision,s.attributes.dose_day,s.attributes.journal_name]));
+  if(sig===this.sig)return;
+  this.sig=sig;
+  if(!this.items.length){
+   this.page('<h2>Meine Messungen</h2>'+(!anchor&&ids.length>1?ids.map(t=>this.btn(all.find(s=>s.attributes.journal_aquarium===t).attributes.journal_name,'tank',t,'foot')).join(''):'<p class="hint">Keine manuellen Messwerte gefunden. Bitte Reef Control und die ausgewählte Entität prüfen.</p>'));return;
+  }
+  if(this.dosing)return this.openDoses();
+  if(this.selected&&this.item)this.load();else this.home()
+ }
+ get item(){return this.items.find(s=>s.entity_id===this.selected)}
+ btn(label,act,arg='',cl=''){return `<button type="button" class="${cl}" data-act="${act}" data-arg="${esc(arg)}">${esc(label)}</button>`}
+ page(html){this.shadowRoot.innerHTML='<style>'+css+'</style><ha-card style="container-type:inline-size">'+html+'<div role="alert" class="error"></div></ha-card>'}
+ tabs(){
+  return '<nav>'+this.btn('Messwerte','home','',this.dosing?'':'active')+this.btn('Dosierungen','doses','',this.dosing?'active':'')+'</nav>'
+ }
+ doseApi(data){
+  return this.h.callApi('POST','reef_control/measurements/'+this.items[0].entity_id,{...data,scope:'doses'})
+ }
+ async openDoses(){
+  this.form=null;this.dosing=true;this.selected=null;
+  const seq=++this.seq;
+  this.page(this.tabs()+'<small>Protokoll wird geladen …</small>');
+  try{
+   const log=await this.doseApi({op:'read'});
+   if(seq!==this.seq)return;
+   this.log=log;this.showDoses()
+  }catch(e){if(seq===this.seq)this.error(e)}
+ }
+ showDoses(msg=''){
+  const {products,rows}=this.log, a=this.items[0].attributes;
+  const today=a.dose_day;
+  const since=Date.now()-this.range*86400000;
+  const history=rows.filter(r=>Date.parse(r.at)>=since).reverse();
+  const clock=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:this.h.config?.time_zone});
+  this.page('<div class="kicker">Reef Control · Messbuch</div><h2>Dosierungen</h2><small>'+esc(a.journal_name)+' · '+esc(today?.split('-').reverse().join('.'))+' · HA-Zeit</small>'+this.tabs()+
+   '<div class="green" role="status">'+esc(msg)+'</div><h3>Heute</h3>'+
+   (products.length?products.map(p=>{
+    const all=rows.filter(r=>r.product===p.id),list=all.filter(r=>r.day===today),last=all.at(-1);
+    const total=list.reduce((s,r)=>s+r.amount,0);
+    return '<div class="entry"><div class="between"><b>'+esc(p.name)+'</b>'+this.btn('Anpassen','dp',p.id)+'</div>'+
+     (list.length?'<div class="green">✓ '+fmt(total)+' ml erfasst</div><small>'+list.map(r=>clock(r.at)+' · '+fmt(r.amount)+' ml').join(' / ')+'</small>':
+      '<div class="'+(p.daily?'amber':'muted')+'">Heute kein Eintrag'+(p.daily?'':' · bei Bedarf')+'</div><small>'+(last?'Zuletzt '+date(last.at)+' · '+fmt(last.amount)+' ml':'Noch keine Einträge')+'</small>')+
+     '<div class="row">'+this.btn((list.length?'Weitere ':'')+fmt(p.amount)+' ml erfassen','quick',p.id,list.length?'':'primary')+this.btn('Nachtragen','da',p.id)+'</div></div>'
+   }).join(''):'<p class="hint">Lege dein erstes Präparat mit der üblichen Menge in ml an.</p>')+
+   this.btn('＋ Präparat','dp','','foot')+'<p class="hint">Nur bereits erfolgte Dosierungen eintragen. Das Messbuch steuert keine Pumpe.</p>'+
+   '<h3>Verlauf · '+history.length+'</h3><nav>'+[7,30,90,365].map(d=>this.btn(d===365?'1 Jahr':d+' Tage','dr',d,this.range===d?'active':'')).join('')+'</nav>'+
+   (history.slice(0,this.dLimit).map(r=>'<div class="entry"><div class="between"><b>'+esc(r.name)+'</b><b>'+fmt(r.amount)+' ml</b></div><small>'+date(r.at)+'</small><div class="row">'+this.btn('Bearbeiten','de',r.id)+this.btn('Löschen','dd',r.id,'red')+'</div></div>').join('')||'<small>Keine Einträge im Zeitraum</small>')+
+   (history.length>this.dLimit?this.btn('Weitere anzeigen','dm','','foot'):''))
+ }
+ doseEditor(act,id){
+  const product=act==='dp',edit=act==='de';
+  const r=(edit?this.log.rows:this.log.products).find(p=>p.id===id);
+  this.form={dose:true,op:product?'product':edit?'edit':'add',id,r};
+  this.page('<div class="kicker">Dosierungen</div><h2>'+(product?'Präparat':esc(r.name))+'</h2><form>'+
+   (product?'<label>Name<input name="name" required maxlength="60" placeholder="z. B. Elementals P" value="'+esc(r?.name)+'"></label>':'')+
+   '<label>'+(product?'Standardmenge':'Dosierte Menge')+' in ml<input name="amount" required inputmode="decimal" value="'+esc(r?.amount)+'"></label>'+
+   (product?'<label>Im Messverlauf anzeigen<select name="key"><option value="">Keine Zuordnung</option>'+this.items.map(({attributes:a})=>'<option value="'+esc(a.journal_key)+'" '+(r?.key===a.journal_key?'selected':'')+'>'+esc(a.journal_label)+'</option>').join('')+'</select></label>'+
+    '<label><input style="display:inline;width:auto;min-height:0" type="checkbox" name="daily" '+(r?.daily?'checked':'')+'> Täglich · für Erinnerung vormerken</label><small>Push erfordert eine separate Automation. Änderungen gelten für neue Einträge.</small>':
+    '<label>Datum und Uhrzeit (Gerätezeit)<input required type="datetime-local" name="at" max="'+localTime(new Date())+'" value="'+localTime(edit?new Date(r.at):new Date())+'"></label>')+
+   '<div class="row">'+this.btn('Abbrechen','doses')+'<button class="primary" type="submit">Speichern</button></div></form>'+
+   (product&&id?this.btn('Präparat entfernen','remove',id,'foot red'):''))
+ }
+ async doseSave(data){
+  this.busy=true;
+  const seq=++this.seq,revision=this.log.revision;
+  const buttons=this.shadowRoot.querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+  try{
+   let log=await this.doseApi({...data,revision});
+   if(seq!==this.seq)return;
+   if(log.duplicate){
+    const details=log.duplicate.map(r=>date(r.at)+' · '+fmt(r.amount)+' ml').join('\n');
+    if(!confirm('Achtung, für diesen Tag bereits erfasst (Gerätezeit)\n'+details+'\nTrotzdem '+data.amount+' ml speichern?'))return;
+    log=await this.doseApi({...data,revision,confirm_day:log.day});
+   }
+   if(seq!==this.seq)return;
+   this.log=log;this.form=null;this.showDoses('Gespeichert')
+  }catch(e){this.error(e)}
+  finally{buttons.forEach(b=>b.disabled=false);this.busy=false;this.update()}
+ }
+ home(){
+  this.dosing=false;
+  this.selected=null;this.form=null;this.seq++;
+  this.page(`<div class="kicker">Reef Control · Messbuch</div><header><h2>${esc(this.config.title||'Meine Wasserwerte')}</h2></header><small>${esc(this.items[0]?.attributes.journal_name)} · Manuelle Messungen</small>
+  ${this.tabs()}${this.items[0]?.attributes.dose_missing?.length?'<div class="amber" style="overflow-wrap:anywhere">Heute ohne Eintrag · '+this.items[0].attributes.dose_missing.map(esc).join(', ')+'</div>':''}<div class="grid">${this.items.map((s,i)=>{
+   const a=s.attributes,v=Number(s.state),ok=Number.isFinite(v)&&a.journal_count>0;
+   const d=ok&&a.journal_previous!=null?v-a.journal_previous:null;
+   return `<button class="tile" data-act="open" data-arg="${esc(s.entity_id)}" style="--a:${colors[i%5]}"><div class="between">${esc(a.journal_label)} <span style="color:var(--a)">${d==null?'＋':d>0?'↗':d<0?'↘':'→'}</span></div>
+   <div class="value ${ok?tone(v,a.journal_limits):''}">${ok?fmt(v):'–'} <small>${esc(a.unit_of_measurement)}</small></div>
+   <small>${ok?date(a.last_measurement):'Messung eintragen'}</small></button>`
+  }).join('')}</div>`+(this.tank?this.btn('Aquarium wechseln','tank','','foot'):''))
+ }
+ async api(body){return this.h.callApi('POST','reef_control/measurements/'+this.selected,body)}
+ error(e){this.shadowRoot.querySelector('.error').textContent=e?.body?.message||e?.message||'Aktion fehlgeschlagen. Verbindung und Berechtigungen prüfen.'}
+ async load(){
+  const seq=++this.seq;this.page(this.btn('‹ Übersicht','home')+'<p class="hint">Messungen werden geladen …</p>');
+  try{const [b,log]=await Promise.all([this.api({op:'read'}),this.doseApi({op:'read'})]);if(seq!==this.seq)return;this.book=b;this.log=log;this.detail()}
+  catch(e){if(seq===this.seq)this.error(e)}
+ }
+ async save(data){
+  this.busy=true;const seq=++this.seq;
+  const buttons=this.shadowRoot.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+  try{
+   const count=this.book.rows.length;
+   const b=await this.api({...data,revision:this.book.revision});
+   if(seq!==this.seq)return;
+   this.book=b;this.form=null;this.detail(data.op==='import'?(b.rows.length-count)+' Messungen übernommen':'Gespeichert');
+  }catch(e){if(seq===this.seq)this.error(e)}
+  finally{this.busy=false;buttons.forEach(b=>b.disabled=false)}
+ }
+ action(act,arg){
+  if(act==='doses')return this.openDoses();
+  if(['dp','da','de'].includes(act))return this.doseEditor(act,arg);
+  if(act==='dr'){this.range=Number(arg);this.dLimit=16;return this.showDoses()}
+  if(act==='dm'){this.dLimit+=20;return this.showDoses()}
+  if(act==='quick')return this.doseSave({op:'add',product:arg,at:new Date().toISOString(),amount:this.log.products.find(p=>p.id===arg).amount});
+  if(act==='dd'&&confirm('Dosierung aus dem Protokoll löschen?'))return this.doseSave({op:'delete',id:arg});
+  if(act==='remove'&&confirm('Präparat entfernen? Bisherige Einträge bleiben erhalten.'))return this.doseSave({op:'remove',id:arg});
+  if(act==='csv'){
+   const a=this.item.attributes;
+   const cell=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';
+   const lines=[['Zeit (UTC)','Wert','Einheit','Messgerät','Notiz'],...this.book.rows.map(r=>
+    [r.at,String(r.value).replace('.',','),a.unit_of_measurement,r.method,r.note])];
+   const file=new Blob(['\uFEFF'+lines.map(row=>row.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+   const link=document.createElement('a');link.href=URL.createObjectURL(file);
+   link.download='reef-'+a.journal_key+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }
+  if(act==='tank'){this.tank=arg;this.sig=null;this.update()}
+  if(act==='home'){this.form=null;this.home()}
+  if(act==='open'){this.selected=arg;this.limit=12;this.load()}
+  if(act==='period'){this.days=Number(arg);this.detail()}
+  if(act==='cancel'){this.form=null;this.load()}
+  if(act==='more'){this.limit+=20;this.detail()}
+  if(['add','edit','limits'].includes(act))this.editor(act,arg);
+  if(act==='delete'&&confirm('Diese Messung endgültig löschen?'))this.save({op:act,id:arg});
+  if(act==='import'&&confirm('Noch vorhandene frühere manuelle Messungen für diesen Wert aus dem HA-Verlauf übernehmen?'))this.save({op:act});
+ }
+ editor(op,id){
+  const a=this.item.attributes,r=this.book.rows.find(x=>x.id===id);
+  this.form={op,id,r};
+  const field=(label,key,value)=>`<label>${label}<input required inputmode="decimal" name="${key}" value="${esc(value)}"></label>`;
+  this.page(`<div class="kicker">${esc(a.journal_label)} · ${esc(a.unit_of_measurement)}</div><h2>${op==='limits'?'Zielbereich':r?'Messung bearbeiten':'Neue Messung'}</h2><form>`+
+   (op==='limits'?'<p class="hint">Grün im Zielbereich, gelb bis zu den äußeren Grenzen, darüber und darunter rot.</p>'+['Rot unter','Ziel von','Ziel bis','Rot über'].map((l,i)=>field(l,'l'+i,this.book.limits?.[i])).join('')+this.btn('Farbgrenzen entfernen','clear','','foot'):
+   field('Messwert','value',r?.value)+`<label>Datum und Uhrzeit (Gerätezeit)<input type="datetime-local" required name="at" value="${localTime(r?new Date(r.at):new Date())}" max="${localTime(new Date())}"></label>
+   <label>Messgerät oder Methode<input name="method" maxlength="80" placeholder="z. B. Hanna Checker" value="${esc(r?.method)}"></label>
+   <label>Notiz<textarea name="note" maxlength="500" rows="3">${esc(r?.note)}</textarea></label>`)+
+   '<div class="row">'+this.btn('Abbrechen','cancel')+'<button type="submit" class="primary">Speichern</button></div></form>');
+  const clear=this.shadowRoot.querySelector('[data-act=clear]');
+  if(clear)clear.onclick=()=>{if(!this.busy&&confirm('Farbgrenzen entfernen?'))this.save({op:'limits',limits:null})};
+ }
+ submit(form){
+  const data=Object.fromEntries(new FormData(form)),{op,id,r}=this.form;
+  if(this.form.dose){
+   if(op==='product')return this.doseSave({...data,id,op,daily:data.daily==='on'});
+   const t=new Date(data.at);
+   if(!Number.isFinite(+t)||localTime(t)!==data.at||t>new Date())return this.error(new Error('Datum und Uhrzeit prüfen.'));
+   return this.doseSave({...data,op,id,product:id,at:op==='edit'&&localTime(new Date(r.at))===data.at?r.at:t.toISOString()})
+  }
+  if(op==='limits')return this.save({op,limits:[data.l0,data.l1,data.l2,data.l3]});
+  const time=new Date(data.at);
+  if(!Number.isFinite(+time)||localTime(time)!==data.at||time>new Date())return this.error(new Error('Datum und Uhrzeit prüfen.'));
+  data.at=r&&localTime(new Date(r.at))===data.at?r.at:time.toISOString();
+  this.save({...data,op,id})
+ }
+ detail(msg=''){
+  const a=this.item.attributes,unit=esc(a.unit_of_measurement),{rows,limits}=this.book;
+  const last=rows.at(-1),prev=rows.at(-2),now=Date.now(),start=now-this.days*86400000;
+  this.markers=this.log.rows.filter(r=>r.key===a.journal_key&&Date.parse(r.at)>=start);
+  const series=rows.filter(r=>Date.parse(r.at)>=start),vs=series.map(r=>r.value);
+  this.page(`<header>${this.btn('‹ Übersicht','home')}${this.btn('Zielbereich','limits')}</header>
+   <h3>${esc(a.journal_label)}</h3><div class="between"><div class="value ${last?tone(last.value,limits):''}">${last?fmt(last.value):'–'} <small>${unit}</small></div>${this.btn('＋ Messung','add','','primary')}</div>
+   <small>${last?date(last.at):'Noch keine Messung'}${prev?' · Δ '+delta(last.value-prev.value):''}</small>
+   <div role="status" class="green">${esc(msg)}</div>
+   <nav>${[7,30,90,365].map(d=>this.btn(d===365?'1 Jahr':d+' Tage','period',d,d===this.days?'active':'')).join('')}</nav>
+   <div class="plot">${vs.length?this.plot(series,start,now,limits):'<div class="hint">Keine Messung in diesem Zeitraum</div>'}
+   ${limits?'<small class="green">Ziel '+fmt(limits[1])+' – '+fmt(limits[2])+' '+unit+'</small>':''}</div>
+   ${this.markers.length?'<details><summary class="amber">◆ Dosierungen · '+this.markers.length+'</summary>'+this.markers.slice().reverse().map(r=>'<p class="muted">'+date(r.at)+' · '+esc(r.name)+' · '+fmt(r.amount)+' ml</p>').join('')+'</details>':''}
+   ${vs.length?'<div class="stats">'+[['Minimum',Math.min(...vs)],['Mittelwert',vs.reduce((a,b)=>a+b,0)/vs.length],['Maximum',Math.max(...vs)]].map(([l,v])=>'<div><small>'+l+'</small><b>'+fmt(v)+'</b></div>').join('')+'</div>':''}
+   <h3>Alle Messungen · ${rows.length}</h3>
+   ${rows.slice(-this.limit).reverse().map(r=>`<div class="entry"><div class="between"><b class="${tone(r.value,limits)}">${fmt(r.value)} ${unit}</b><small>${date(r.at)}</small></div>
+   <p class="muted">${esc(r.method)}</p><p>${esc(r.note)}</p><div class="row">${this.btn('Bearbeiten','edit',r.id)}${this.btn('Löschen','delete',r.id,'red')}</div></div>`).join('')}
+   ${rows.length>this.limit?this.btn('Weitere anzeigen','more','','foot'):''}
+   ${rows.length?this.btn('Alle Messungen als CSV','csv','','foot'):''}
+   ${this.book.imported?'':this.btn('Frühere HA-Messungen übernehmen','import','','foot')}`);
+  const svg=this.shadowRoot.querySelector('svg');
+  if(svg)svg.onpointerdown=e=>{
+    const rect=svg.getBoundingClientRect(),at=start+((e.clientX-rect.left)*320/rect.width-50)/260*(now-start);
+    const marker=this.markers.reduce((m,r)=>Math.abs(Date.parse(r.at)-at)<Math.abs(Date.parse(m?.at||0)-at)?r:m,null);
+    if(marker&&Math.abs(Date.parse(marker.at)-at)<(now-start)*.04&&e.clientY<rect.top+rect.height*.22){
+     this.shadowRoot.querySelector('.readout').textContent=date(marker.at)+' · '+marker.name+' · '+fmt(marker.amount)+' ml';return
+    }
+    const r=series.reduce((a,b)=>Math.abs(Date.parse(a.at)-at)<Math.abs(Date.parse(b.at)-at)?a:b);
+    this.shadowRoot.querySelector('.readout').textContent=date(r.at)+' · '+fmt(r.value)+' '+a.unit_of_measurement;
+  }
+ }
+ plot(rows,start,now,l){
+  const vals=rows.map(r=>r.value);if(l)vals.push(l[1],l[2]);
+  const lo=Math.min(...vals),hi=Math.max(...vals),pad=(hi-lo)*.15||Number(this.item.attributes.step)||.1;
+  const y=v=>14+130*(hi+pad-v)/(hi-lo+2*pad);
+  const pts=rows.map(r=>[50+260*(Date.parse(r.at)-start)/(now-start),y(r.value)]);
+  const day=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+  return `<svg viewBox="0 0 320 172" role="img" aria-label="Messverlauf mit ${rows.length} Messungen">
+  <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#57ddd1" stop-opacity=".32"/><stop offset="1" stop-color="#57ddd1" stop-opacity="0"/></linearGradient></defs>
+  ${l?`<rect x="50" y="${y(l[2])}" width="260" height="${y(l[1])-y(l[2])}" fill="#64ec92" opacity=".17"/>`:''}
+  ${[0,.5,1].map(f=>`<path d="M50 ${14+130*f}h260" stroke="#ffffff22" stroke-dasharray="3 4"/><text x="45" y="${18+130*f}" text-anchor="end" fill="#bccadb" font-size="10">${fmt(hi+pad-f*(hi-lo+2*pad))}</text><text x="${50+260*f}" y="165" text-anchor="${f===0?'start':f===1?'end':'middle'}" fill="#bccadb" font-size="10">${day(start+(now-start)*f)}</text>`).join('')}
+  <polygon points="${pts[0][0]},144 ${pts.join(' ')} ${pts.at(-1)[0]},144" fill="url(#fade)"/>
+  <polyline points="${pts.join(' ')}" fill="none" stroke="#62e0d4" stroke-width="2.4" stroke-linejoin="round"/>
+  ${this.markers.map(r=>`<path transform="translate(${50+260*(Date.parse(r.at)-start)/(now-start)} 7)" fill="#ffca76" d="M0 -5L5 0L0 5L-5 0Z"/>`).join('')}
+  ${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="#cafff7" stroke="#0a7879"><title>${date(rows[i].at)} · ${fmt(rows[i].value)}</title></circle>`).join('')}</svg>
+  <div class="readout muted">Diagramm antippen für Messwert und Uhrzeit</div>`
+ }
+}
+customElements.define(tag,Measurements);
+(window.customCards ||= []).push({type:tag,name:'Reef Control · Messbuch',description:'Manuelle Wasserwerte, Messverlauf und Dosierungen'});
+})();
+
