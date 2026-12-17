@@ -87,6 +87,13 @@ class ReefControlManualMeasurement(NumberEntity, RestoreEntity):
         await super().async_added_to_hass()
         self.journal = self.hass.data[DOMAIN][self._entry.entry_id]["journal"]
         await self.journal.attach(self, await self.async_get_last_state())
+        from homeassistant.helpers.event import async_track_time_change
+
+        async def refresh_day(now):
+            self.async_write_ha_state()
+
+        self.async_on_remove(async_track_time_change(
+            self.hass, refresh_day, hour=0, minute=0, second=0))
 
     async def async_will_remove_from_hass(self):
         self.journal.entities.pop(self._key, None)
@@ -111,7 +118,8 @@ class ReefControlManualMeasurement(NumberEntity, RestoreEntity):
 
     @property
     def extra_state_attributes(self):
-        return {**getattr(self, "_journal_attrs", {}), **self._measurement_attributes()}
+        return {**getattr(self, "_journal_attrs", {}), **self._measurement_attributes(),
+                **(self.journal.dose_summary() if hasattr(self, "journal") else {})}
 
     def _measurement_attributes(self):
         if self._last_measurement is None:

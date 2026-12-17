@@ -157,7 +157,7 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     icons_url = "/reef_control/reef-icons.js"
     measurements_url = "/reef_control/reef-measurements-card.js"
-    resource = f"{measurements_url}?v=0.14.0"
+    resource = f"{measurements_url}?v={VERSION}"
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(

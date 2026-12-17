@@ -71,6 +71,90 @@ class Journal:
             self.entities[key] = entity
             entity.sync_journal(self.data[key])
 
+    def doses(self):
+        return self.data.get("_doses", {"products": [], "rows": [], "revision": 0})
+
+    def dose_summary(self):
+        book = self.doses()
+        today = dt_util.now().date().isoformat()
+        done = {r["product"] for r in book["rows"] if r["day"] == today}
+        return {"dose_revision": book["revision"], "dose_day": today,
+                "dose_missing": [p["name"] for p in book["products"]
+                                 if p["daily"] and p["id"] not in done]}
+
+    async def doselog(self, payload):
+        async with self.lock:
+            book = deepcopy(self.doses())
+            op = payload.get("op")
+            if op == "read":
+                return book
+            if payload.get("revision") != book["revision"]:
+                raise ValueError("Protokoll geändert. Bitte neu öffnen und Einträge prüfen.")
+            products, rows = book["products"], book["rows"]
+            item_id = payload.get("id")
+            def find(items, target):
+                item = next((p for p in items if p["id"] == target), None)
+                if item is None:
+                    raise ValueError("Eintrag nicht mehr vorhanden.")
+                return item
+
+            def amount():
+                try:
+                    value = float(str(payload.get("amount")).replace(",", "."))
+                except ValueError:
+                    raise ValueError("Menge in ml eingeben.") from None
+                if not isfinite(value) or value <= 0 or round(value, 4) != value or value > 1000000:
+                    raise ValueError("Positive Menge in ml mit maximal 4 Nachkommastellen eingeben.")
+                return value
+
+            if op == "product":
+                name = payload.get("name")
+                key = payload.get("key", "")
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60:
+                    raise ValueError("Bitte einen Namen eingeben.")
+                if key and key not in MANUAL_MEASUREMENTS:
+                    raise ValueError("Unbekannter Messwert.")
+                if any(p["id"] != item_id and p["name"].casefold() == name.strip().casefold() for p in products):
+                    raise ValueError("Präparat bereits vorhanden.")
+                if item_id:
+                    product = find(products, item_id)
+                else:
+                    product = {"id": uuid4().hex}
+                    products.append(product)
+                product.update(name=name.strip(), amount=amount(), key=key,
+                               daily=payload.get("daily") is True)
+            elif op == "remove":
+                products.remove(find(products, item_id))
+            elif op == "delete":
+                rows.remove(find(rows, item_id))
+            elif op in ("add", "edit"):
+                if op == "edit":
+                    row = find(rows, item_id)
+                else:
+                    p = find(products, payload.get("product"))
+                    row = dict(product=p["id"], name=p["name"], key=p["key"], id=uuid4().hex)
+                at = stamp(payload.get("at"))
+                if datetime.fromisoformat(at) > dt_util.utcnow():
+                    raise ValueError("Zeitpunkt liegt in der Zukunft.")
+                day = dt_util.as_local(datetime.fromisoformat(at)).date().isoformat()
+                previous = [r for r in rows if r["product"] == row["product"]
+                            and r["day"] == day and r["id"] != row["id"]]
+                if previous and payload.get("confirm_day") != day:
+                    return {"duplicate": previous, "day": day}
+                row.update(at=at, day=day, amount=amount())
+                if op == "add":
+                    rows.append(row)
+                rows.sort(key=lambda r: r["at"])
+            else:
+                raise ValueError("Unbekannte Aktion.")
+            book["revision"] += 1
+            data = {**self.data, "_doses": book}
+            await self.store.async_save(data)
+            self.data = data
+            for entity in self.entities.values():
+                entity.async_write_ha_state()
+            return book
+
     def legacy(self, key, entity_id, before):
         from homeassistant.components.recorder.history import get_significant_states
         states = get_significant_states(
@@ -164,6 +248,8 @@ class MeasurementsView(HomeAssistantView):
                 for key, entity in journal.entities.items():
                     if entity.entity_id == entity_id:
                         try:
+                            if payload.get("scope") == "doses":
+                                return self.json(await journal.doselog(payload))
                             book = journal.data[key] if read else await journal.change(key, payload)
                             return self.json(book)
                         except (TypeError, ValueError, OverflowError) as exc:
