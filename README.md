@@ -8,7 +8,7 @@
 
 It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with separate Lovelace cards for the aquarium overview and manual measurements and dosing history.
 
-> Current integration version: **v0.16.0**<br>
+> Current integration version: **v0.17.0**<br>
 > Current Reef Control card: **v0.1.16**
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
@@ -251,7 +251,7 @@ The journal uses the five manual parameters above. Reef ICP results stay separat
 1. Open **Dosierungen → ＋ Präparat**. Enter the product name and the usual amount in mL. Mark **Täglich** for products you want to check every day.
 2. Optionally select a parameter under **Im Messverlauf anzeigen**. For example, link Elementals P to **Phosphat**. New entries appear as gold diamonds on the phosphate chart. Expand **Dosierungen** below the chart to see times and amounts.
 3. After adding the product to the aquarium, tap **ml erfassen** to record the preset amount. Use **Nachtragen** for a different amount or time. The editor uses device time. Home Assistant's local date determines which entries count toward today's total.
-4. Check **Verlauf** to correct or delete an entry. Removing a product keeps its previous entries. Changes to a product apply to future entries.
+4. Expand **Verlauf** on a product and choose 7, 30, 90 or 365 days. The daily average divides the recorded volume by the full period, including days without entries. Use **⋮** in a measurement or dosing row to edit or delete it. Removing a product keeps its previous entries. Changes to a product apply to future entries.
 
 A missing entry does not prove that a dose was missed. Check what you actually added before dosing again. The journal never operates pumps.
 

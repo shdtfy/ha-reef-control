@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0 – Measurement and Dosing History
+
+- Open **Verlauf** on each product to see its own entries, total volume, daily average and entry count. Each product remembers its selected period while the card stays open. The average includes days without entries.
+- Review measurements and doses in compact tables. Use the three-dot menu to edit or delete a record.
+- Match linked products to measurements by color. Nearby dose markers stack above the chart. The summary shows the linked volume for the selected period.
+- Keep the chart scale at or above zero for nonnegative readings.
+
+Existing journal data is preserved. No migration is required.
+
 ## 0.16.0 – Dosing Journal
 
 Open **Dosierungen** on the existing measurement journal card to see what you recorded today for each aquarium. Each product shows the total volume and individual times.
