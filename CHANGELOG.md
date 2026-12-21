@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0 – Interactive measurement and dosing charts
+
+- Compare measurements and linked doses on one timeline with separate scales. Tap a point or bar for details. Nearby doses share a bar when space is limited.
+- Toggle dosing bars or open the chart in full screen.
+- Expand Auswertung for the change between readings, target status, totals and average recorded volume per day. The average includes days without entries.
+- Expand Dosierungen for the selected period or Alle Messungen for the full measurement history.
+
+Existing data is preserved. Restart Home Assistant after updating and reload the dashboard.
+
 ## 0.17.0 – Measurement and Dosing History
 
 - Open **Verlauf** on each product to see its own entries, total volume, daily average and entry count. Each product remembers its selected period while the card stays open. The average includes days without entries.

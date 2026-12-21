@@ -8,7 +8,7 @@
 
 It brings aquarium equipment, water parameters, operating modes, safety logic, manual measurements and Reef ICP data together in one Home Assistant device, with separate Lovelace cards for the aquarium overview and manual measurements and dosing history.
 
-> Current integration version: **v0.17.0**<br>
+> Current integration version: **v0.18.0**<br>
 > Current Reef Control card: **v0.1.16**
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
@@ -249,7 +249,7 @@ The journal uses the five manual parameters above. Reef ICP results stay separat
 ### Log a dose
 
 1. Open **Dosierungen → ＋ Präparat**. Enter the product name and the usual amount in mL. Mark **Täglich** for products you want to check every day.
-2. Optionally select a parameter under **Im Messverlauf anzeigen**. For example, link Elementals P to **Phosphat**. New entries appear as gold diamonds on the phosphate chart. Expand **Dosierungen** below the chart to see times and amounts.
+2. Optionally select a parameter under **Im Messverlauf anzeigen**. For example, link Elementals P to **Phosphat**. Linked doses appear as blue bars with a separate mL scale. Tap a bar to see individual entries, including doses grouped at high density. Toggle bars with **Dosierungen (ml)** or use **Vollbild** for a larger chart. Expand **Auswertung** for the selected period. The trend compares the first and last readings. The target status uses the last reading in that period. Expand **Dosierungen** below the chart to see times and amounts.
 3. After adding the product to the aquarium, tap **ml erfassen** to record the preset amount. Use **Nachtragen** for a different amount or time. The editor uses device time. Home Assistant's local date determines which entries count toward today's total.
 4. Expand **Verlauf** on a product and choose 7, 30, 90 or 365 days. The daily average divides the recorded volume by the full period, including days without entries. Use **⋮** in a measurement or dosing row to edit or delete it. Removing a product keeps its previous entries. Changes to a product apply to future entries.
 
